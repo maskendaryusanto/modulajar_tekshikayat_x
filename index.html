@@ -30,6 +30,8 @@ input[type=text],input[type=password],select{padding:9px;border:1px solid var(--
 #mdl{position:fixed;inset:0;background:#000a;z-index:90;display:none;align-items:center;justify-content:center;padding:18px}#mdl .card{max-width:420px;width:100%}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#c62828;color:#fff;padding:9px 14px;border-radius:8px;font-size:13px;z-index:95;display:none;max-width:90%}
 .pb{height:8px;background:var(--g2);border-radius:6px;overflow:hidden;margin:8px 0}.pb i{display:block;height:100%;background:var(--o);transition:width 1s linear}#tm{margin-top:14px;text-align:center}
+.cd{background:var(--g2);border:1px solid var(--g);border-radius:10px;padding:8px 10px;margin:0 0 12px;font-size:13px;text-align:center}.cd b{display:block;font-size:18px;color:var(--o);font-variant-numeric:tabular-nums}.cd small{opacity:.85}
+.cdb{margin:0;border-radius:0;border-width:0 0 1px;padding:4px 8px;font-size:12px}.cdb b{display:inline;font-size:12px}
 </style></head><body>
 <div id="app"></div><div id="wm"></div><div id="mdl"><div class="card" id="mb"></div></div><div id="toast"></div>
 <div id="ov" class="full" style="display:none"><div class="card"><h2>⚠ Layar Ditutup</h2><p>Aplikasi kehilangan fokus. Menyalin dan screenshot tidak diizinkan.</p><button class="btn" onclick="ov.style.display='none'">Kembali Belajar</button></div></div>
@@ -38,12 +40,19 @@ const LOGO="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAAEDCAYAAABwAEtdAA
 let U=null,D=null,view="beranda",cb=[];
 const NILAI=90;
 const wib=()=>new Date(Date.now()+252e5);
+/* batas akses: Rabu 2 Des 2026 pukul 23.59 WIB (tutup tepat 00.00 WIB 3 Des). Nilai resmi diambil dari server. */
+let END=Date.parse("2026-12-03T00:00:00+07:00"),OFS=0,synced=false,busy=false,lastTry=0,closed=false,cdt=null;
+const now=()=>Date.now()+OFS,p2=x=>String(x).padStart(2,"0");
+function fmt(ms){const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/86400)+" hari "+p2(Math.floor(s%86400/3600))+" jam "+p2(Math.floor(s%3600/60))+" menit "+p2(s%60)+" detik"}
+async function cekWaktu(){if(busy||closed)return;busy=true;lastTry=Date.now();const r=await api({a:"info"});busy=false;if(r&&r.ok&&r.now&&r.end){OFS=r.now-Date.now();END=r.end;synced=true;tickCd()}}
+function tickCd(){if(closed)return;const els=document.querySelectorAll(".cdv");if(!synced){els.forEach(e=>e.textContent="Memeriksa waktu akses…");if(Date.now()-lastTry>1e4)cekWaktu();return}const left=END-now();if(left<=0)return lock();const t=fmt(left);els.forEach(e=>e.textContent=t)}
+function lock(){if(closed)return;closed=true;clearInterval(cdt);clearInterval(rt);U=null;D=null;$("#wm").innerHTML="";$("#mdl").style.display="none";$("#ov").style.display="none";$("#app").innerHTML='<div class="full"><div class="card"><img src="'+LOGO+'" alt="Logo"><h2 style="margin:0">Akses Ditutup</h2><p>Batas akses media belajar ini sudah berakhir pada <b>Rabu, 2 Desember 2026 pukul 23.59 WIB</b>. Tautan ini telah diblokir.</p><p style="font-size:13px">Jika ada kendala, hubungi guru mata pelajaran.</p></div></div>'}
 const key=()=>"hk_"+U.n+"|"+U.k;
 function load(){let d=null;try{d=JSON.parse(localStorage.getItem(key()))}catch(e){}D=d||{};D.mt=D.mt||{};D.rg=D.rg||{}}
 let st="ok",qq=Promise.resolve();
 async function api(o){try{const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(o)});const tx=await r.text();try{return JSON.parse(tx)}catch(x){return{ok:false,msg:"Server membalas bukan data (cek akses deployment = Siapa saja)."}}}catch(x){return{ok:false,msg:API.indexOf("GANTI")>=0?"URL web app belum diisi.":"Gagal terhubung. Periksa internet atau pengaturan deployment."}}}
 function save(){try{localStorage.setItem(key(),JSON.stringify(D))}catch(e){}sync()}
-function sync(){if(!U)return;const b={a:"save",n:U.n,k:U.k,d:{mt:D.mt,rg:D.rg}};st="wait";bar();qq=qq.then(async()=>{const r=await api(b);st=r.ok?"ok":"err";bar()})}
+function sync(){if(!U)return;const b={a:"save",n:U.n,k:U.k,d:{mt:D.mt,rg:D.rg}};st="wait";bar();qq=qq.then(async()=>{const r=await api(b);if(r.closed)return lock();st=r.ok?"ok":"err";bar()})}
 function bar(){const e=$("#sy");if(e)e.textContent=st=="ok"?"✔ Terkirim ke guru":st=="wait"?"⏳ Mengirim…":"⚠ Gagal kirim (ketuk)"}
 setInterval(()=>{if(U&&st=="err")sync()},6e4);
 function mergeD(s){D.mt=Object.assign({},D.mt,s.mt||{});D.rg=Object.assign({},D.rg,s.rg||{})}
@@ -57,13 +66,13 @@ window.addEventListener("blur",()=>{if(U)$("#ov").style.display="flex"});
 document.addEventListener("visibilitychange",()=>{if(U&&document.hidden)$("#ov").style.display="flex"});
 /* identitas */
 function identUI(){let h={};try{h=JSON.parse(localStorage.getItem("hk_last"))||{}}catch(e){}
-$("#app").innerHTML='<div class="full"><div class="card"><img src="'+LOGO+'" alt="Logo"><h2 style="margin:0">Media Belajar Teks Hikayat</h2><p style="margin:2px 0 12px">SMA Negeri 1 Pronojiwo</p><div style="display:grid;gap:9px;text-align:left"><input type="text" id="ln" placeholder="Nama lengkap" autocomplete="off" style="text-transform:uppercase" oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key==\'Enter\')ident()"><select id="lk">'+[1,2,3,4,5,6].map(i=>"<option>X-"+i+"</option>").join("")+'</select><button class="btn" onclick="ident()">MULAI BELAJAR</button><div id="le" class="no"></div></div></div></div>';
+$("#app").innerHTML='<div class="full"><div class="card"><img src="'+LOGO+'" alt="Logo"><h2 style="margin:0">Media Belajar Teks Hikayat</h2><p style="margin:2px 0 12px">SMA Negeri 1 Pronojiwo</p><div class="cd">⏳ Sisa waktu akses<b class="cdv">Memeriksa waktu akses…</b><small>Ditutup Rabu, 2 Desember 2026 pukul 23.59 WIB</small></div><div style="display:grid;gap:9px;text-align:left"><input type="text" id="ln" placeholder="Nama lengkap sesuai daftar absen" autocomplete="off" style="text-transform:uppercase" oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key==\'Enter\')ident()"><select id="lk">'+[1,2,3,4,5,6].map(i=>"<option>X-"+i+"</option>").join("")+'</select><button class="btn" onclick="ident()">MULAI BELAJAR</button><div id="le" class="no"></div></div></div></div>';
 if(h.n)$("#ln").value=h.n;if(h.k)$("#lk").value=h.k}
-async function ident(){const n=$("#ln").value.replace(/\s+/g," ").trim().toUpperCase(),k=$("#lk").value,e=$("#le");if(!n)return e.textContent="Nama wajib diisi.";
-e.textContent="Memeriksa…";const r=await api({a:"login",n,k});if(!r.ok)return e.textContent=/kata sandi/i.test(r.msg||"")?"Server masih versi lama. Guru: tempel Code.gs terbaru di Apps Script lalu Deploy → Kelola deployment → Versi baru.":(r.msg||"Gagal masuk.");
+async function ident(){const n=$("#ln").value.replace(/\s+/g," ").trim().toUpperCase(),k=$("#lk").value,e=$("#le");if(closed)return;if(!n)return e.textContent="Nama wajib diisi.";
+e.textContent="Memeriksa…";const r=await api({a:"login",n,k});if(r.closed)return lock();if(!r.ok)return e.textContent=r.msg||"Gagal masuk.";
 U={n,k};load();mergeD(r.d||{});st="ok";try{localStorage.setItem(key(),JSON.stringify(D));localStorage.setItem("hk_last",JSON.stringify({n,k}))}catch(x){}
 const t=n+" · "+k+" · "+wib().toISOString().slice(0,10)+" ";$("#wm").innerHTML="<div>"+t.repeat(260)+"</div>";shell();bar();go("beranda");sync()}
-function shell(){$("#app").innerHTML='<header><img src="'+LOGO+'" alt="Logo"><h1>Teks Hikayat<small>SMA Negeri 1 Pronojiwo · Bahasa Indonesia · Kelas X / Fase E</small></h1><div class="chip">'+U.n+'<br>'+U.k+'<br><small id="sy" onclick="sync()" style="cursor:pointer"></small><br><button class="s" onclick="logout()">Ganti nama</button></div></header><nav id="nv"></nav><main id="main"></main>'}
+function shell(){$("#app").innerHTML='<header><img src="'+LOGO+'" alt="Logo"><h1>Teks Hikayat<small>SMA Negeri 1 Pronojiwo · Bahasa Indonesia · Kelas X / Fase E</small></h1><div class="chip">'+U.n+'<br>'+U.k+'<br><small id="sy" onclick="sync()" style="cursor:pointer"></small><br><button class="s" onclick="logout()">Ganti nama</button></div></header><div class="cd cdb">⏳ Sisa waktu akses: <b class="cdv"></b></div><nav id="nv"></nav><main id="main"></main>'}
 function logout(){clearInterval(rt);U=null;D=null;$("#wm").innerHTML="";identUI()}
 const NV=[["beranda","Beranda"],["materi","Materi"],["ringkas","Ringkasan"],["progres","Progres Saya"]];
 const rdA=()=>MT.every((m,i)=>D.mt[i]),rdB=()=>RG.every((m,i)=>D.rg[i]);
@@ -103,5 +112,5 @@ materi:()=>'<p class="ins">Bagian materi ditandai dibaca otomatis setelah waktu 
 ringkas:()=>'<h2>Ringkasan Materi</h2><p>Setiap butir ditandai dibaca otomatis setelah waktu membaca habis.</p><div class="tabs" id="rb"></div><div class="card" id="rc"></div>',
 progres:()=>{const m=Object.keys(D.mt).length,g=Object.keys(D.rg).length,pm=Math.round(m/MT.length*100),pg=Math.round(g/RG.length*100),p=Math.round((m+g)/(MT.length+RG.length)*100),ok=p==100;
 return'<h2>Progres Saya</h2><div class="card"><b>'+U.n+'</b> · Kelas '+U.k+'<h2 style="margin:10px 0 0;font-size:34px">'+p+'%</h2><div class="pb"><i style="width:'+p+'%"></i></div><small>'+(ok?"Semua materi dan ringkasan sudah dibaca.":"Selesaikan semua bagian Materi dan Ringkasan untuk mendapat nilai "+NILAI+".")+'</small></div><div class="card sc"><table><tr><th>Bagian</th><th>Dibaca</th><th>Persen</th></tr><tr><td>Materi</td><td>'+m+"/"+MT.length+"</td><td>"+pm+"%</td></tr><tr><td>Ringkasan</td><td>"+g+"/"+RG.length+"</td><td>"+pg+"%</td></tr><tr><th>Total</th><th>"+(m+g)+"/"+(MT.length+RG.length)+"</th><th>"+p+"%</th></tr></table></div><div class=\"card\"><b>Nilai: "+(ok?'<span class="ok">'+NILAI+"</span>":'<span class="no">belum ada</span>')+'</b><br><small>Nilai otomatis terkirim ke spreadsheet guru.</small></div>'}};
-identUI();
+identUI();tickCd();cekWaktu();cdt=setInterval(tickCd,1000);
 </script></body></html>
