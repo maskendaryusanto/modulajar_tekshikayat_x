@@ -54,7 +54,7 @@ function lock(){if(closed)return;closed=true;clearInterval(cdt);clearInterval(rt
 const key=()=>"hk_"+U.n+"|"+U.k;
 function load(){let d=null;try{d=JSON.parse(localStorage.getItem(key()))}catch(e){}D=d||{};D.mt=D.mt||{};D.rg=D.rg||{}}
 let st="ok",qq=Promise.resolve();
-async function api(o){try{const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(Object.assign({i:DEV,f:FP},o))});const tx=await r.text();try{return JSON.parse(tx)}catch(x){return{ok:false,msg:"Server membalas bukan data (cek akses deployment = Siapa saja)."}}}catch(x){return{ok:false,msg:API.indexOf("https://script.google.com/macros/s/AKfycbyeWMq2C8U5nPiqrV-gQ7ZSkV_vOBOhtMyF0pXc2XKtfulBIirNd9emHVS2tr-559g/exec")>=0?"URL web app belum diisi.":"Gagal terhubung. Periksa internet atau pengaturan deployment."}}}
+async function api(o){try{const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(Object.assign({i:DEV,f:FP},o))});const tx=await r.text();try{return JSON.parse(tx)}catch(x){return{ok:false,msg:"Server membalas bukan data (cek akses deployment = Siapa saja)."}}}catch(x){return{ok:false,msg:API.indexOf("https://script.google.com/macros/s/AKfycbztpEVGoumO3g7gYcTDRpGVeNBnHhi3mk51phBOQW7tA-uvfiMU4WEu_X9eumLKVaM/exec")>=0?"URL web app belum diisi.":"Gagal terhubung. Periksa internet atau pengaturan deployment."}}}
 function save(){try{localStorage.setItem(key(),JSON.stringify(D))}catch(e){}sync()}
 function sync(){if(!U)return;const b={a:"save",n:U.n,k:U.k,d:{mt:D.mt,rg:D.rg}};st="wait";bar();qq=qq.then(async()=>{const r=await api(b);if(r.closed)return lock();if(r.code==="perangkat")return kunciUI("Perangkat Tidak Cocok",r.msg);st=r.ok?"ok":"err";bar()})}
 function bar(){const e=$("#sy");if(e)e.textContent=st=="ok"?"✔ Terkirim ke guru":st=="wait"?"⏳ Mengirim…":"⚠ Gagal kirim (ketuk)"}
@@ -124,5 +124,9 @@ materi:()=>'<p class="ins">Bagian materi ditandai dibaca otomatis setelah waktu 
 ringkas:()=>'<h2>Ringkasan Materi</h2><p>Setiap butir ditandai dibaca otomatis setelah waktu membaca habis.</p><div class="tabs" id="rb"></div><div class="card" id="rc"></div>',
 progres:()=>{const m=Object.keys(D.mt).length,g=Object.keys(D.rg).length,pm=Math.round(m/MT.length*100),pg=Math.round(g/RG.length*100),p=Math.round((m+g)/(MT.length+RG.length)*100),ok=p==100;
 return'<h2>Progres Saya</h2><div class="card"><b>'+U.n+'</b> · Kelas '+U.k+'<h2 style="margin:10px 0 0;font-size:34px">'+p+'%</h2><div class="pb"><i style="width:'+p+'%"></i></div><small>'+(ok?"Semua materi dan ringkasan sudah dibaca.":"Selesaikan semua bagian Materi dan Ringkasan untuk mendapat nilai "+NILAI+".")+'</small></div><div class="card sc"><table><tr><th>Bagian</th><th>Dibaca</th><th>Persen</th></tr><tr><td>Materi</td><td>'+m+"/"+MT.length+"</td><td>"+pm+"%</td></tr><tr><td>Ringkasan</td><td>"+g+"/"+RG.length+"</td><td>"+pg+"%</td></tr><tr><th>Total</th><th>"+(m+g)+"/"+(MT.length+RG.length)+"</th><th>"+p+"%</th></tr></table></div><div class=\"card\"><b>Nilai: "+(ok?'<span class="ok">'+NILAI+"</span>":'<span class="no">belum ada</span>')+'</b><br><small>Nilai otomatis terkirim ke spreadsheet guru.</small></div>'}};
-devId().then(v=>{DEV=v});identUI();cekStatus();cdt=setInterval(cekStatus,6e4);
+devId().then(v=>{DEV=v});mulai();cdt=setInterval(cekStatus,6e4);
+async function mulai(){wrap('<p>Memeriksa status aplikasi…</p>');const r=await api({a:"info"});
+if(r&&r.ok&&r.v>=4)return r.aktif===false?lock():identUI();
+const lama=!r||r.ok!==false||!/Gagal terhubung|URL web app/.test(r.msg||"");
+wrap('<h3 style="margin:0 0 6px">Belum bisa dibuka</h3><p>'+(lama?"Server belum diperbarui atau tidak merespons dengan benar. Hubungi guru.":"Gagal terhubung ke server. Periksa internet lalu coba lagi.")+'</p><button class="btn g" onclick="mulai()">Coba lagi</button>')}
 </script></body></html>
